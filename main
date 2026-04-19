@@ -1,8 +1,35 @@
 import random
 import re
+import json
+import os
 from telegram import Update # type: ignore
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters, Application # type: ignore
 TOKEN = "8667005293:AAHvZ1GZAaTJZHGnEh-PxYZRkRaZdgSWKj0"
+
+LOGFILE = os.path.join(os.path.dirname(__file__), "chat_log.txt")
+
+USER_IDS_FILE = os.path.join(os.path.dirname(__file__), "user_ids.txt")
+seen_user_ids = set()
+
+if os.path.exists(USER_IDS_FILE):
+    with open(USER_IDS_FILE, "r", encoding="utf-8") as f:
+        for line in f:
+            seen_user_ids.add(line.strip())
+
+def save_user_id(user_id):
+    if str(user_id) not in seen_user_ids:
+        with open(USER_IDS_FILE, "a", encoding="utf-8") as f:
+            f.write(f"{user_id}\n")
+        seen_user_ids.add(str(user_id))
+
+with open(LOGFILE, "w", encoding="utf-8") as log:
+    log.write("=== Chat log started ===\n\n")
+
+def log_message(user_id, direction, message):
+    with open(LOGFILE, "a", encoding="utf-8") as log:
+        log.write(f"[{user_id} {direction}: {message}\n")
+
+FILENAME = os.path.join(os.path.dirname(__file__), 'data.json')
 
 async def start(update, context):
     await update.message.reply_text("Это простой бот для кидания дайсов для ДНД, отправьте /roll")
@@ -19,9 +46,10 @@ async def credits(update, context):
      await update.message.reply_text("Основа программы и идея от @Seva_Man1\nУлучшение, бот и хостинг от @GL_Saik")
 
 async def rolld(update, context):
-      if context.user_data.get("t") == True:
+        if context.user_data.get("t") == True:
             msg = update.message.text.lower()
-
+            save_user_id(update.effective_user.id)
+            log_message(update.effective_user.id, "User", update.message.text.strip())
             try:
                 p = msg.rsplit(" ", 1)
                 if len(p) == 2 and (p[1].startswith('-') or p[1].startswith('+')):
@@ -73,8 +101,8 @@ async def rolld(update, context):
             except Exception:
                 await update.message.reply_text("Ошибка ввода, отправьте /roll снова")
                 context.user_data["t"] = True
-      else:
-           await update.message.reply_text("сначада /roll")
+        else:
+            await update.message.reply_text("сначада /roll")
 
 app = ApplicationBuilder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
