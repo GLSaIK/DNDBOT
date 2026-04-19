@@ -1,0 +1,86 @@
+import random
+import re
+from telegram import Update # type: ignore
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters, Application # type: ignore
+TOKEN = "8667005293:AAHvZ1GZAaTJZHGnEh-PxYZRkRaZdgSWKj0"
+
+async def start(update, context):
+    await update.message.reply_text("Это простой бот для кидания дайсов для ДНД, отправьте /roll")
+
+async def roll(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Что подбросить (d2, d4, d6, d8, d10, d12, d20, d100) и сколько раз?")
+    context.user_data["t"] = True
+
+async def error_handler(update, context):
+    print(f"Ошибка: {context.error}")
+
+async def credits(update, context):
+     context.user_data["t"] = False
+     await update.message.reply_text("Основа программы и идея от @Seva_Man1\nУлучшение, бот и хостинг от @GL_Saik")
+
+async def rolld(update, context):
+      if context.user_data.get("t") == True:
+            msg = update.message.text.lower()
+
+            try:
+                p = msg.rsplit(" ", 1)
+                if len(p) == 2 and (p[1].startswith('-') or p[1].startswith('+')):
+                        msg = p[0]
+                        modif = int(p[1])
+                else:
+                        msg = msg
+                        modif = 0
+
+                match = re.match(r"^(\d+)d(\d+)$", msg)
+                if match:
+                        num = int(match.group(1))
+                        dicet = int(match.group(2))
+                else:
+                    mes = msg.split()
+                    if len(mes) == 2:
+                            dice, num = mes
+                    else:
+                            dice = mes[0]
+                            num = 1
+
+                    if dice.startswith("d"):
+                        dicet = int(dice[1:])
+                    else:
+                        dicet = int(dice)
+
+                if dicet in [2, 4, 6, 8, 10, 12, 20, 100]:
+                    total_sum = 0
+                    summ = 0
+                    for _ in range(abs(int(num))):
+                        if dicet == 2 and modif == 0:
+                            await update.message.reply_text(random.choice(["Орёл", "Решка"]))
+                        else:
+                            result = random.randint(1,dicet)
+                            resultm = result + modif
+                            total_sum += result
+                            summ += resultm
+                            if modif > 0:
+                                await update.message.reply_text(f"> Выпало: {result}, с модификатором: {resultm}")
+                            else:
+                                await update.message.reply_text(f"> Выпало: {result}")
+                    if modif == 0 and dicet != 2:
+                        await update.message.reply_text(f"> Сумма выброшенных кубов: {total_sum}")
+                    elif modif > 0:
+                            await update.message.reply_text(f"> Сумма выброшенных кубов: {total_sum}, с модификатором: {summ}") 
+                else:       
+                    await update.message.reply_text("Такой кости нет.")
+                await update.message.reply_text("Что бы подбросить еще раз просто напишите кость и количество раз")
+            except Exception:
+                await update.message.reply_text("Ошибка ввода, отправьте /roll снова")
+                context.user_data["t"] = True
+      else:
+           await update.message.reply_text("сначада /roll")
+
+app = ApplicationBuilder().token(TOKEN).build()
+app.add_handler(CommandHandler("start", start))
+app.add_handler(CommandHandler("roll", roll))
+app.add_handler(CommandHandler("credits", credits))
+app.add_error_handler(error_handler)
+app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, rolld))
+print("started")
+app.run_polling()
